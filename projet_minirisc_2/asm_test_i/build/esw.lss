@@ -1,0 +1,28 @@
+
+build/esw.elf:     file format elf32-littleriscv
+
+Sections:
+Idx Name          Size      VMA       LMA       File off  Algn
+  0 .text         00000008  80000000  80000000  00001000  2**2
+                  CONTENTS, ALLOC, LOAD, READONLY, CODE
+  1 .riscv.attributes 0000001f  00000000  00000000  00001008  2**0
+                  CONTENTS, READONLY
+
+Disassembly of section .text:
+
+80000000 <main>:
+80000000:	00000026          	ecall
+80000004:	00000027          	ebreak
+
+Disassembly of section .riscv.attributes:
+
+00000000 <.riscv.attributes>:
+   0:	00001e41          	.4byte	0x1e41
+   4:	73697200          	.4byte	0x73697200
+   8:	01007663          	.4byte	0x1007663
+   c:	00000014          	slti	zero,zero,0
+  10:	33767205          	.4byte	0x33767205
+  14:	70326932          	.4byte	0x70326932
+  18:	326d5f31          	.4byte	0x326d5f31
+  1c:	70 30 00            	Address 0x000000000000001c is out of bounds.
+
