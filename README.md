@@ -15,8 +15,8 @@ Elle comprend les éléments essentiels au fonctionnement du processeur :
 Cette branche propose une version améliorée du projet, basée sur l'implémentation disponible sur le GitLab dans la section **« Pour aller plus loin »**.
 
 Cette version a été fusionnée avec mon implémentation initiale et intègre plusieurs périphériques supplémentaires, notamment :
-- Des périphériques audio.
-- Des périphériques vidéo.
+- Un périphérique audio.
+- Un périphérique vidéo.
 - La gestion des *inputs* utilisateur.
 
 ### Version optimisée : `minirisc_opt`
