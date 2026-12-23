@@ -1,0 +1,151 @@
+\section{Contrôleur audio}
+\label{periph:audio}
+
+Le contrôleur audio lit une séquence d'échantillons audio
+\href{https://fr.wikipedia.org/wiki/Modulation_par_impulsions_et_codage}{PCM}
+depuis un buffer stocké en mémoire et transfert ces échantillons un à un,
+avec une periode fixe $ T_s = \frac{1}{FREQUENCY} $,
+à un \href{https://fr.wikipedia.org/wiki/Convertisseur_num%C3%A9rique-analogique}{convertisseur numérique-analogique}
+qui produit en sortie un signal analogique dont la tension est proportionnelle au dernier échantillon lu. 
+Ce signal peut alimenter un \href{https://fr.wikipedia.org/wiki/Haut-parleur}{haut-parleur} afin de restituer l'audio.
+
+Le contrôleur audio utilise un double buffer utilisé en mode ``ping-pong'' :
+pendant que le contrôleur \emph{consomme} les données d'un buffer, le logiciel \emph{produit} les échantillons dans l'autre buffer.
+Par exemple, pendant que le contrôleur consomme le contenu du buffer $A$, le logiciel produit le contenu du buffer $B$.
+Lorsque le contrôleur a fini le buffer $A$, il commence à consommer le buffer $B$ et libère le buffer $A$ dans lequel
+le logiciel peut commencer à produire les nouveaux échantillons.
+Une fois que le buffer $B$ est consommé par le contrôleur, celui-ci retourne au buffer $A$ et ainsi de suite.
+
+À chaque fois qu'un buffer a fini d'être consommé et que le contrôleur passe à l'autre buffer,
+le bit \\ BUF\_CONSUMED du registre SR passe à 1. Si le bit IE du registre CR est aussi à 1, une interruption est générée.
+Pour effacer l'interruption, il suffit d'écrire le bit BUF\_CONSUMED à 0.
+
+Le bit BUF\_NUM du registre de statut indique lequel des deux buffers a été libéré et peut être écrit par le logiciel :
+0 correspond au buffer $A$, 1 pour le buffer $B$.
+
+Pour configurer le contrôleur audio, il faut :
+\begin{enumerate}
+	\item Configurer la fréquence d'échantillonnage dans le registre FREQUENCY.
+		Par exemple, la norme pour un CD audio est de 44100 Hz, soit un échantillon PCM toutes les 22.675 µs.
+	\item Configurer le format d'un échantillon audio dans le registre SAMPLE\_FORMAT.
+		Par exemple, pour un CD audio les échantillons PCM sont encodés sur 16 bits par canal, en complément à deux (signé).
+	\item Configurer le nombre de canaux par échantillon dans le registre NB\_CHANNELS : 1 pour mono, 2 pour stéréo.
+	\item Configurer le nombre d'échantillons par buffer dans le registre BUF\_SAMPLE\_SIZE.
+		Ce nombre doit être une puissance de deux. Par exemple, une valeur de 4096 à une fréquence de 44100 Hz implique
+		qu'un buffer aura une durée de $ 4096 \cdot \frac{1}{44100} \approx 92.88 \, ms $.
+	\item Allouer les buffers $A$ et $B$. La taille de chacun de ces buffers doit être la taille d'un échantillon (tous
+		canaux compris) fois le nombre d'échantillons par buffer. Par exemple, pour un signal stéréo encodé en 16 bits signé,
+		un échantillon fait 32 bits. Avec 4096 échantillons par buffer, chaque buffer fait 16384 octets.
+	\item Écrire les adresses de ces buffers dans les registres DMA\_ADDR\_A et DMA\_ADDR\_B.
+	\item Mettre le bit EN du registre CR à 1 pour activer le contrôleur.
+		Le bit PAUSE du registre CR permet de mettre en pause la lecture des échantillons (1) ou de la reprendre (0).
+\end{enumerate}
+
+\subsection{Registres}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|c|c|X!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Registre & Accès & Fonction \\
+		\Xhline{2\arrayrulewidth}
+		 0 &                CR & R/W & Registre de contrôle \\ \hline
+		 4 &                SR &  R  & Registre de statut \\ \hline
+		 8 &         FREQUENCY & R/W & Fréquence d'échantillonnage en Hz \\ \hline
+		12 &    SAMPLE\_FORMAT & R/W & Format des échantillons audio \\ \hline
+		16 &       NB\_CANNELS & R/W & Nombre de canaux audio. 1 : mono, 2 : stéréo \\ \hline
+		20 & BUF\_SAMPLE\_SIZE & R/W & Taille d'un buffer en échantillons. Doit être une puissance de 2. \\ \hline
+		24 &   BUF\_BYTE\_SIZE &  R  & Taille d'un buffer en octets. \\ \hline
+		28 &      DMA\_ADDR\_A & R/W & Adresse du buffer A. \\ \hline
+		32 &      DMA\_ADDR\_B & R/W & Adresse du buffer B. \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+\subsubsection{Registre de contrôle (CR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{3} & \multicolumn{1}{c}{2} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & IE & PAUSE & EN \\
+		\hline
+		& & & rw & rw & rw \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 2, \textbf{IE}: Interrupt Enable}]
+		0: Interruption désactivée \\
+		1: Interruption activée. Le bit BUF\_CONSUMED du registre de statut génère l'interruption.
+	\vspace{10pt}
+	\item [{\normalfont Bit 2, \textbf{PAUSE}: Pause audio}]
+		0: Les échantillons sont transmis au CNA à la fréquence FREQUENCY \\
+		1: La lecture des échantillons est mise en pause.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{EN}: Enable}]
+		0: Contrôleur désactivé \\
+		1: Contrôleur actif.
+\end{description}
+
+\subsubsection{Registre de statut (SR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{2} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & BUF\_NUM & BUF\_CONSUMED \\
+		\hline
+		& & & r & r/cw0 \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 1, \textbf{BUF\_NUM}: Index du buffer libre}]
+		0: le buffer $A$ est libre et peut être écrit par le logiciel. \\
+		1: le buffer $B$ est libre et peut être écrit par le logiciel.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{BUF\_CONSUMED}: Buffer consommé}]
+		Ce bit est mis à 1 par le contrôleur lorsqu'un buffer a fini d'être consommé et qu'il commence à lire le suivant. Ce bit doit être remis à 0 par le logiciel.
+		Si le bit IE du registre CR est à 1, une interruption est générée lorsque BUF\_CONSUMED est à 1. \\
+		0: aucun événement n'a eu lieux depuis la dernière écriture du bit BUF\_CONSUMED à 0, \\
+		1: Le contrôleur commence à lire l'autre buffer. Le logiciel peut commencer à écrire le buffer \\
+		\hspace*{1em} identifié par BUF\_NUM.
+\end{description}
+
+\subsubsection{Registre de format audio (SAMPLE\_FORMAT)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering}Xc|c|cc|c|ccc|c|c>{\centering}Xc|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{16} &
+		\multicolumn{1}{c}{15} &
+		\multicolumn{1}{c}{14} & \multicolumn{1}{c}{13} &
+		\multicolumn{1}{c}{12} &
+		\multicolumn{1}{c}{11} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{9} &
+		\multicolumn{1}{c}{8}  &
+		\multicolumn{1}{c}{7}  & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & SIGNED & \multicolumn{2}{c|}{\textcolor{gray}{Reserved}} & BE & \multicolumn{3}{c|}{\textcolor{gray}{Reserved}} & FLOAT & \multicolumn{3}{c|}{SAMPLE\_BIT\_SIZE} \\
+		\hline
+		& & & rw & & & rw & & & & rw & & rw & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 15, \textbf{SIGNED}: nombres signés}]
+		0: l'échantillon est encodé par une valeur non signée, \\
+		1: l'échantillon est encodé par une valeur signée.
+	\vspace{10pt}
+	\item [{\normalfont Bit 12, \textbf{BE}: Big Endian}]
+		0: l'échantillon est encodé au format Little Endian (octet de poids faible à l'adresse la plus basse), \\
+		1: l'échantillon est encodé au format Big Endian (octet de poids faible à l'adresse la plus haute).
+	\vspace{10pt}
+	\item [{\normalfont Bit 8, \textbf{FLOAT}: nombres flottants}]
+		0: l'échantillon est encodé par une valeur entière, \\
+		1: l'échantillon est encodé par une valeur flottante.
+	\vspace{10pt}
+	\item [{\normalfont Bits 7\ncolon0, \textbf{SAMPLE\_BIT\_SIZE[7\ncolon0]}: }]
+		Taille en bit d'un échantillon pour un canal.
+\end{description}

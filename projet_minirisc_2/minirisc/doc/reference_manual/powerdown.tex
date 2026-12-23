@@ -1,0 +1,40 @@
+\section{Contôleur d'alimentation}
+\label{periph:prwdwn}
+
+Le contrôleur d'alimentation permet d'éteindre la plateforme (c'est-à-dire de quitter l'émulateur).
+
+Pour ce faire, il faut écrire la valeur 0xdeadbeef dans son unique registre REQ.
+Tout autre valeur n'a aucun effet.
+
+\subsection{Registres}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|c|c|X!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Registre & Accès & Fonction \\
+		\Xhline{2\arrayrulewidth}
+		0  & REQ & R/W & Écrire 0xdeadbeef dans ce registre éteint la plateforme. \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+
+\subsubsection{Registre de requêtte (REQ)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering}Xc|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0} \\
+		\hline
+		& REQ[31\ncolon0] & \\
+		\hline
+		& rw & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bits 31\ncolon0, \textbf{REQ[31\ncolon0]}:}]
+		Écrire 0xdeadbeef à cette location entraine l'extinction de la plateforme. \\
+		Toute autre valeur n'a aucun effet.
+\end{description}
+

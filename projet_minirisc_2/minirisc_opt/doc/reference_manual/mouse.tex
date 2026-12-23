@@ -1,0 +1,168 @@
+\section{Souris}
+\label{periph:mouse}
+
+Le contrôleur de souris capture les évènements de la souris lorsque la fenêtre de l'écran du contrôleur vidéo a le focus.
+
+Ce contrôleur intègre une mémoire tampon FIFO de 32 éléments.
+Le bit FIFO\_NOT\_EMPTY du registre SR est à 1 tant que la FIFO contient des éléments.
+Si un évènement souris a lieu alors que cette FIFO est pleine, le bit OVERFLOW du registre SR passe à 1.
+
+Lire le registre DATA retourne le plus vieil élément et l'enlève de la FIFO.
+La valeur lue dans le registre DATA n'est valide que si le bit FIFO\_NOT\_EMPTY était à 1 dans le registre SR avant la lecture.
+Lorsque le dernier élément de la FIFO est lu, le bit FIFO\_NOT\_EMPTY passe à 0.
+
+Une interruption est générée lorsque les bits IE du registre CR et FIFO\_NOT\_EMPTY du registre SR sont à 1 en même temps.
+Effacer l'interruption se fait en lisant successivement le registre DATA jusqu'à atteindre le dernier élément de la FIFO.
+
+Le registre de donnée a une taille de 64 bits. Cependant, ce périphérique n'accepte que les accès de 32 bits.
+Le registre de donnée est donc séparé en deux registres : DATA\_LOW pour les bits 0 à 31 et DATA\_HIGH pour les bits 32 à 63.
+
+Pour lire un élément de la FIFO, il faut lire le registre DATA\_LOW en premier : cela enlève le plus vieil élément de la FIFO,
+met les 32 bits de poids fort dans le \emph{shadow register} DATA\_HIGH et renvoie les 32 bits de poids faible. 
+Les 32 bits de poids fort peuvent ensuite être lus dans le registre DATA\_HIGH.
+
+
+\subsection{Registres}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|c|c|X!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Registre & Accès & Fonction \\
+		\Xhline{2\arrayrulewidth}
+		0  & CR  & R/W   & Registre de contrôle. \\
+		\hline
+		4  & SR  & R & Registre de statut. \\
+		\hline
+		8 & DATA\_LOW & R & Registre de données, bits 0 à 31. \\
+		\hline
+		12 & DATA\_HIGH & R & Registre de données, bits 32 à 63. \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+\subsubsection{Registre de contrôle (CR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{2} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & REL & IE \\
+		\hline
+		& & & rw & rw \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 1, \textbf{REL}: Relative}]
+		0: Mode absolu : le pointeur de la souris est visible. Les champs POS\_X et POS\_Y du registre \\
+		   \hspace*{1.1em} DATA\_HIGH donnent la position absolue du pointeur dans la fenêtre.\\
+		1: Mode relatif : le pointeur est capturé par la fenêtre et n'est plus visible. Les champs POS\_X et \\
+		   \hspace*{1.1em} POS\_Y du registre DATA\_HIGH donnent le mouvement relatif du pointeur par rapport à la dernière \\
+		   \hspace*{1.1em} valeur.
+	\item [{\normalfont Bit 0, \textbf{IE}: Interrupt Enable}]
+		0: Interruption désactivée \\
+		1: Interruption activée. Le bit FIFO\_NOT\_EMPTY du registre de statut génère l'interruption.
+\end{description}
+
+\subsubsection{Registre de statut (SR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{2} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & OVERFLOW & FIFO\_NOT\_EMPTY \\
+		\hline
+		& & & r & r \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 1, \textbf{OVERFLOW}: FIFO overflow}]
+		0: Tous les évènements souris ont été capturés dans la FIFO. \\
+		1: Au moins un événement clavier a été perdu car la FIFO était déja pleine. \\
+		Ce bit est remis automatiquement à 0 dès que la FIFO n'est plus pleine, \\
+		lors d'une lecture du registre DATA.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{FIFO\_NOT\_EMPTY}: FIFO Not Empty}]
+		0: La FIFO est vide, lire les registres DATA\_LOW et DATA\_HIGH ne renverra pas un élément valide. \\
+		1: La FIFO contient au moins un évènement clavier, lire les registres DATA\_LOW et DATA\_HIGH renverra un élément valide.
+\end{description}
+
+\subsubsection{Registres de données (DATA\_LOW et DATA\_HIGH)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering}Xc|c>{\centering}Xc|}
+		\multicolumn{1}{c}{63} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{48} & \multicolumn{1}{c}{47} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{32} \\
+		\hline
+		\multicolumn{3}{|c|}{POS\_X} & \multicolumn{3}{c|}{POS\_Y} \\
+		\hline
+		& r & & & r & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering \hsize=.2\hsize}Xc|c>{\centering \hsize=.2\hsize}Xc|c>{\centering \hsize=.6\hsize}Xc|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{24} & \multicolumn{1}{c}{23} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{16} & \multicolumn{1}{c}{15} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0} \\
+		\hline
+		\multicolumn{3}{|c|}{AMNT\_X} & \multicolumn{3}{c|}{AMNT\_Y} & \multicolumn{3}{c|}{EVENT\_TYPE} \\
+		\hline
+		& r & & & r & & & r & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\iffalse
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering}Xc|c>{\centering}Xc|c>{\centering}Xc|c>{\centering}Xc|}
+		\multicolumn{1}{c}{63} & \multicolumn{4}{c}{} & \multicolumn{1}{c}{48} & \multicolumn{1}{c}{47} & \multicolumn{4}{c}{} & \multicolumn{1}{c}{32} \\
+		\hline
+		\multicolumn{6}{|c|}{POS\_X} & \multicolumn{6}{c|}{POS\_Y} \\
+		\hline
+		& \multicolumn{4}{c}{r} & & & \multicolumn{4}{c}{r} & \\
+		\hline
+		\multicolumn{12}{c}{} \\
+		\multicolumn{12}{c}{} \\
+%		\multicolumn{1}{c}{} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{} \\
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{24} & \multicolumn{1}{c}{23} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{16} & \multicolumn{1}{c}{15} & \multicolumn{4}{c}{} & \multicolumn{1}{c}{0} \\
+		\hline
+		\multicolumn{3}{|c|}{AMNT\_X} & \multicolumn{3}{c|}{AMNT\_Y} & \multicolumn{6}{c|}{EVENT\_TYPE} \\
+		\hline
+		& r & & & r & & & & \multicolumn{2}{c}{r} & & \\
+		\hline
+	\end{tabularx}
+\end{table}
+\fi
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bits 63\ncolon48, \textbf{POS\_X[15\ncolon0]}: Position horizontale}]
+		Position du pointeur de la souris dans la fenêtre vidéo lors de l'événement, sur l'axe $x$.
+		Le zéro correspond à la colonne de pixels la plus à gauche de la fenêtre.
+		La valeur croît lorsque le pointeur se déplace vers la droite.
+	\vspace{10pt}
+	\item [{\normalfont Bits 47\ncolon32, \textbf{POS\_Y[15\ncolon0]}: Position verticale}]
+		Position du pointeur de la souris dans la fenêtre vidéo lors de l'événement, sur l'axe $y$.
+		Le zéro correspond à la rangée de pixels la plus en haut de la fenêtre.
+		La valeur croît lorsque le pointeur se déplace vers le bas.
+	\vspace{10pt}
+	\item [{\normalfont Bits 31\ncolon24, \textbf{AMNT\_X[7\ncolon0]}: Quantité de défilement horizontal}]
+		Lorsque l'événement souris correspond à un défilement, ce champ de bit représente
+		la "quantité" de défilement sur l'axe $x$. Cette valeur est signée.
+	\vspace{10pt}
+	\item [{\normalfont Bits 23\ncolon16, \textbf{AMNT\_Y[7\ncolon0]}: Quantité de défilement vertical}]
+		Lorsque l'événement souris correspond à un défilement, ce champ de bit représente
+		la "quantité" de défilement sur l'axe $y$. Cette valeur est signée.
+	\vspace{10pt}
+	\item [{\normalfont Bits 15\ncolon0, \textbf{EVENT\_TYPE[15\ncolon0]}: Type d'événement}]
+		1: MOUSE\_MOTION \\
+		2: LEFT\_BUTTON\_DOWN \\
+		3: LEFT\_BUTTON\_UP \\
+		4: MIDDLE\_BUTTON\_DOWN \\
+		5: MIDDLE\_BUTTON\_UP \\
+		6: RIGHT\_BUTTON\_DOWN \\
+		7: RIGHT\_BUTTON\_UP \\
+		8: MOUSE\_WHEEL
+\end{description}
+

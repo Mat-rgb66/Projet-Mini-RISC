@@ -1,0 +1,22 @@
+
+\section{Mémoire RAM principale}
+\label{periph:masterram}
+
+La mémoire RAM principale de la plateforme commence à l'adresse 0x80000000.
+Sa taille dépend des arguments donnés à l'émulateur (\texttt{-{}-mem=SIZE}).
+
+Cette mémoire est accessible par mot de 32 bits, 16 bits, et par octet.
+Elle peut contenir indifféremment code et des données.
+
+\section{Mémoire RAM auxiliaire}
+\label{periph:ram}
+
+La plateforme comporte une mémoire RAM additionelle de 32 Mio.
+Celle-ci occupe les adresses 0x20000000 à 0x22000000.
+
+Les différents périphériques qui ont une DMA (\emph{Direct Memory Access}) ont un accès privilégié à cette mémoire,
+dans le sens où les accès des périphériques à cette mémoire seront plus rapides (dans l'émulateur) que vers une autre mémoire.
+
+Cette mémoire est accessible par mot de 32 bits, 16 bits, et par octet.
+Elle peut contenir indifféremment du code et des données.
+

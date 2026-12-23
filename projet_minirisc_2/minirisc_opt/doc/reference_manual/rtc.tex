@@ -1,0 +1,40 @@
+\section{Horloge temps-réel}
+\label{periph:rtc}
+
+L'horloge temps réel fournit deux compteurs en lecture seule :
+\begin{itemize}
+	\item Le premier, précis à la micro-seconde, renseigne le temps écoulé depuis le premier janvier 1970.
+	\item Le deuxième renseigne le nombre de nanosecondes écoulées depuis que l'émulateur est lancé.
+\end{itemize}
+
+Les valeurs de ces compteurs sont réparties sur plusieurs registres.
+Pour éviter que le temps entre les lectures des différents registres d'un même compteur n'entraine une lecture erronée de la valeur du compteur,
+la valeur totale du compteur est ``capturée'' lors de la lecture du registre d'adresse la plus basse.
+La lecture des autres registres renverra la portion correspondante de cette valeur capturée.
+
+Ainsi, pour lire la date (premier compteur), il faut commencer par lire le registre SEC\_LOW, puis SEC\_HIGH et enfin le registre USEC.
+La concaténation de SEC\_HIGH et SEC\_LOW produit une valeur de 64 bits représentant le nombre de secondes écoulées depuis le 1er janvier 1970.
+Le registre USEC fournit la partie fractionnaire de ce compteur, en microsecondes.
+
+De même, pour lire les nanosecondes écoulées depuis le lancement de l'émulateur, il faut commencer
+par lire le registre NSEC\_LOW puis le registre NSEC\_HIGH.
+Concaténer ces deux registres fournit une valeur sur 64 bits.
+
+\subsection{Registres}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|c|c|X!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Registre & Accès & Fonction \\
+		\Xhline{2\arrayrulewidth}
+		 0 &   SEC\_LOW & R & Nombre de secondes depuis le 1er janvier 1970, 32 bits de poids faible. \\ \hline
+		 4 &  SEC\_HIGH & R & Nombre de secondes depuis le 1er janvier 1970, 32 bits de poids fort. \\ \hline
+		 8 &       USEC & R & Nombre de secondes depuis le 1er janvier 1970, micro-secondes restantes. \\ \hline
+		12 & \textcolor{gray}{Reserved} &   & \\ \hline
+		16 &  NSEC\_LOW & R & Nombre de nanosecondes depuis allumage, 32 bits de poids faible. \\ \hline
+		20 & NSEC\_HIGH & R & Nombre de nanosecondes depuis allumage, 32 bits de poids fort. \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+

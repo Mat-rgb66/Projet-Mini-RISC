@@ -1,0 +1,121 @@
+\section{Clavier}
+\label{periph:kbrd}
+
+Le contrôleur de clavier capture les frappes de touches lorsque la fenêtre de l'écran du contrôleur vidéo a le focus.
+
+Ce contrôleur intègre une mémoire tampon FIFO de 16 éléments.
+Le bit FIFO\_NOT\_EMPTY du registre SR est à 1 tant que la FIFO contient des éléments.
+Si un évènement clavier a lieu alors que cette FIFO est pleine, le bit OVERFLOW du registre SR passe à 1.
+
+Lire le registre DATA retourne le plus vieil élément et l'enlève de la FIFO.
+La valeur lue dans le registre DATA n'est valide que si le bit FIFO\_NOT\_EMPTY était à 1 dans le registre SR avant la lecture.
+Lire le dernier élément de la FIFO met le bit FIFO\_NOT\_EMPTY à 0.
+
+Une interruption est générée lorsque les bits IE du registre CR et FIFO\_NOT\_EMPTY du registre SR sont à 1 en même temps.
+Effacer l'interruption se fait en lisant successivement le registre DATA jusqu'à atteindre le dernier élément de la FIFO.
+
+\subsection{Registres}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|c|c|X!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Registre & Accès & Fonction \\
+		\Xhline{2\arrayrulewidth}
+		0  & CR  & R/W   & Registre de contrôle. \\
+		\hline
+		4  & SR  & R & Registre de statut. \\
+		\hline
+		8 & DATA & R & Registre de données. \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+\subsubsection{Registre de contrôle (CR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & IE \\
+		\hline
+		& & & rw \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 0, \textbf{IE}: Interrupt Enable}]
+		0: Interruption désactivée \\
+		1: Interruption activée. Le bit FIFO\_NOT\_EMPTY du registre de statut génère l'interruption.
+\end{description}
+
+\subsubsection{Registre de statut (SR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{2} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & OVERFLOW & FIFO\_NOT\_EMPTY \\
+		\hline
+		& & & r & r \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 1, \textbf{OVERFLOW}: FIFO overflow}]
+		Ce bit est remis automatiquement à 0 dès que la FIFO n'est plus pleine, \\
+		lors d'une lecture du registre DATA. \\
+		0: Tous les évènements clavier ont été capturés dans la FIFO. \\
+		1: Au moins un événement clavier a été perdu car la FIFO était déja pleine.  
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{FIFO\_NOT\_EMPTY}: FIFO Not Empty}]
+		0: La FIFO est vide, lire le registre DATA ne renverra pas un élément valide. \\
+		1: La FIFO contient au moins un évènement clavier, lire le registre DATA renverra un élément valide.
+\end{description}
+
+\subsubsection{Registre de données (DATA)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering}Xc|c|c|cc|c>{\centering}Xc|c>{\centering}Xc|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{22} & \multicolumn{1}{c}{21} & \multicolumn{1}{c}{20} & \multicolumn{1}{c}{19} & \multicolumn{1}{c}{18} & \multicolumn{1}{c}{17} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{9} & \multicolumn{1}{c}{8} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0}  \\
+		\hline
+		\multicolumn{3}{|c|}{MODIFIER} & PRESSED & REPEAT & \multicolumn{2}{c|}{\textcolor{gray}{Reserved}} & \multicolumn{3}{c|}{KEY\_CODE} & \multicolumn{3}{c|}{SCAN\_CODE} \\
+		\hline
+		& r & & r & r & & & & r & & & r & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bits 31\ncolon22, \textbf{MODIFIER[9\ncolon0]}: Key Modifier Bits}]
+		Chaque bit de ce champ indique si une touche de modification était active lors de l'événement clavier : \\
+		0x001: MODIFIER\_LEFT\_SHIFT \\
+		0x002: MODIFIER\_RIGHT\_SHIFT \\
+		0x004: MODIFIER\_LEFT\_CTRL \\
+		0x008: MODIFIER\_RIGHT\_CTRL \\
+		0x010: MODIFIER\_LEFT\_ALT \\
+		0x020: MODIFIER\_RIGHT\_ALT \\
+		0x040: MODIFIER\_LEFT\_GUI \\
+		0x080: MODIFIER\_RIGHT\_GUI \\
+		0x100: MODIFIER\_NUM\_LOCK \\
+		0x200: MODIFIER\_CAPS\_LOCK
+	\vspace{10pt}
+	\item [{\normalfont Bit 21, \textbf{PRESSED}: Indicateur de touche pressée / relâchée}]
+		0: touche relâchée, \\
+		1: touche pressée.
+	\vspace{10pt}
+	\item [{\normalfont Bit 20, \textbf{REPEAT}: Indicateur de répétition}]
+		0: cet événement ne correspond pas à une répétition, \\
+		1: cet événement correspond à une répétition due à un appui long sur la touche.
+	\vspace{10pt}
+	\item [{\normalfont Bits 17\ncolon9, \textbf{KEY\_CODE[8\ncolon0]}: Code de symbole}]
+		Ce code de 9 bits correspond au symbole sur la touche du clavier.
+		Sur des claviers QWERTY et AZERTY la touche du "A" n'a pas la même place,
+		mais le KEY\_CODE correspondra toujours au symbole du "A".
+	\vspace{10pt}
+	\item [{\normalfont Bits 8\ncolon0, \textbf{SCAN\_CODE[8\ncolon0]}: Code de touche}]
+		Ce code de 9 bits correspond à la position de la touche sur le clavier.
+		La touche "Q" d'un clavier QWERTY a le même SCAN\_CODE que la touche "A" d'un clavier AZERTY.
+\end{description}
+

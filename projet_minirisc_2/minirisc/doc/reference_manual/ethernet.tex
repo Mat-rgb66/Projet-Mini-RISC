@@ -1,0 +1,140 @@
+\section{Network interface controller}
+\label{periph:ethernet}
+
+The network interface controller allows to transmit and receive ethernet packets.
+
+The controller and the application exchange data through two ring buffers of descriptor tables.
+A descriptor is composed of two 32-bit words: a pointer to an allocated buffer and a length.
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering}Xc|}
+		\multicolumn{1}{c}{63} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{32} \\
+		\hline
+		& LENGTH & \\
+		\hline
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0} \\
+		\hline
+		& BUFFER\_ADDRESS & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+For the receive path, buffers must have at least 1522 bytes to accomodate a full ethernet frame.
+The device will not read the LENGTH field of the descriptor, but will write in it the number of bytes
+written to the buffer pointed to by the BUFFER\_ADDRESS field of the descriptor.
+
+\subsection{Registers}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|c|c|X!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Registre & Accès & Fonction \\
+		\Xhline{2\arrayrulewidth}
+		 0 &             CR &  R/W  & Control register. \\ \hline
+		 4 &             SR & R/CW0 & Status register. \\ \hline
+		 8 & RX\_DESC\_BASE &  R/W  & RX descriptor base address. \\ \hline
+		12 &  RX\_DESC\_LEN &  R/W  & Number of RX descriptors. Must be a power of 2, less than or equal to 32768. \\ \hline
+		16 & RX\_DESC\_TAIL &  R/W  & Index of the current descriptor that the receive DMA can process, modulo RX\_DESC\_LEN. \\ \hline
+		20 & RX\_DESC\_HEAD &  R/W  & Index of the first receive descriptor still bellonging to the application, modulo RX\_DESC\_LEN. \\ \hline
+		24 & TX\_DESC\_BASE &  R/W  & Transmit descriptor base address. \\ \hline
+		28 &  TX\_DESC\_LEN &  R/W  & Number or transmit descriptors.  Must be a power of two, less than or equal to 32768. \\ \hline
+		32 & TX\_DESC\_TAIL &  R/W  & Index of the current descriptor that the transmit DMA can process, modulo TX\_DESC\_LEN. \\ \hline
+		36 & TX\_DESC\_HEAD &  R/W  & Index of the first transmit descriptor still bellonging to the application, modulo TX\_DESC\_LEN. \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+Registers RX\_DESC\_BASE, RX\_DESC\_LEN, TX\_DESC\_BASE and TX\_DESC\_LEN can only be written when bit EN in CR is not asserted.
+
+RX\_DESC\_LEN and TX\_DESC\_LEN must be powers of two, less than or equal to 32768.
+
+RX\_DESC\_TAIL, RX\_DESC\_HEAD, TX\_DESC\_TAIL and TX\_DESC\_HEAD are 16-bit registers.
+These registers are allways incremented, never decremented. They naturally wrap arround to 0 after 65535.
+
+RX\_DESC\_HEAD and TX\_DESC\_HEAD are incremented by the application to provide buffers for the device to process.
+
+RX\_DESC\_TAIL and TX\_DESC\_TAIL are incremented by the device when a buffer has been processed,
+giving it back to the application, setting the corresponding update flags in the SR register,
+and generating an interrupt if the corresponding IE bit is set in CR.
+These registers can be written by the application (to be reset) only when the controller is disabled.
+
+DESC\_HEAD modulo DESC\_LEN can be equal to DESC\_TAIL modulo DESC\_LEN (point to the same descriptor index),
+but because these are 16-bit registers and the max length is 32768, the queue is empty only when DESC\_HEAD is equal to DESC\_TAIL.
+
+
+\subsubsection{Control register (CR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{3} & \multicolumn{1}{c}{2} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & TXIE & RXIE & EN \\
+		\hline
+		& & & rw & rw & rw \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 2, \textbf{TXIE}: TX Interrupt Enable}]
+		0: TX interrupt disabled. \\
+		1: TX interrupt enabled. The transmitter interrupt line is active as long as TX\_UPDATE \\ \hspace*{1.1em} or TX\_DMA\_ERR is asserted in the status register.
+	\vspace{10pt}
+	\item [{\normalfont Bit 1, \textbf{RXIE}: RX Interrupt Enable}]
+		0: RX interrupt disabled. \\
+		1: RX interrupt enabled. The receiver interrupt line is active as long as RX\_UPDATE, \\ \hspace*{1.1em} RX\_STARVE or RX\_DMA\_ERR is asserted in the status register.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{EN}: Enable}]
+		0: Network controler disabled. \\
+		1: Network controller enabled.
+\end{description}
+
+
+\subsubsection{Status register (SR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|c|c|c|c|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{7} & \multicolumn{1}{c}{6} & \multicolumn{1}{c}{5} & \multicolumn{1}{c}{4} & \multicolumn{1}{c}{3} & \multicolumn{1}{c}{2} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & &
+		\rotatebox[origin=c]{90}{TX\_UPDATE} &
+		\rotatebox[origin=c]{90}{\textcolor{gray}{Res}} &
+		\rotatebox[origin=c]{90}{~TX\_DMA\_ERR~} &
+		\rotatebox[origin=c]{90}{RX\_UPDATE} &
+		\rotatebox[origin=c]{90}{RX\_STARVE} &
+		\rotatebox[origin=c]{90}{RX\_DMA\_ERR} &
+		\rotatebox[origin=c]{90}{CON} \\
+		\hline
+		& & & r/cw0 & & r/cw0 & r/cw0 & r/cw0 & r/cw0 & r \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 6, \textbf{TX\_UPDATE}:}]
+		This bit is set to 1 by the device to indicate that a packet has been sent over the network and that TX\_DESC\_TAIL has been incremented, giving back the descriptor to the application.
+		This bit can be cleared by the software by writing 0 to its location.
+	\vspace{10pt}
+	\item [{\normalfont Bit 4, \textbf{TX\_DMA\_ERR}:}]
+		This bit is set to 1 by the controller to indicate that a bus error occured while the device was accessing the memory pointed to by the TX descriptor, or the descriptor itself.
+		The controller must be disabled, configured with proper descriptors then re-enabled.
+	\vspace{10pt}
+	\item [{\normalfont Bit 3, \textbf{RX\_UPDATE}:}]
+		This bit is set to 1 by the controller to indicate that a packet has been received, written in the buffer pointed to by the descriptor corresponding to RX\_DESC\_TAIL, and that RX\_DESC\_TAIL has then been
+		incremented.
+		This bit can be cleared by the software by writing 0 to its location.
+	\vspace{10pt}
+	\item [{\normalfont Bit 2, \textbf{RX\_STARVE}:}]
+		This bit is set to 1 by the controller to indicate that a packet has been received, but no free descriptor was available to save its content.
+		This bit can be cleared by the software by writing 0 to its location.
+	\vspace{10pt}
+	\item [{\normalfont Bit 1, \textbf{RX\_DMA\_ERR}:}]
+		This bit is set to 1 by the controller to indicate that a bus error occured while the device was accessing the memory pointed to by the RX descriptor, or the descriptor itself.
+		The controller must be disabled, configured with proper descriptors then re-enabled.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{CON}: Connexion}]
+		0: No network link is present. \\
+		1: The network link is active.
+\end{description}
+
+

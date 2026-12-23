@@ -1,0 +1,143 @@
+\section{Liaison série}
+\label{periph:serial}
+
+Ce périphérique émule une liaison série via l'entrée et la sortie standard de l'émulateur.
+
+\subsection{Réception}
+
+Le contrôleur intègre une mémoire tampon FIFO d'une taille de 256 pour les octets reçus.
+Le bit RXNE du registre SR est à 1 tant que la FIFO contient des éléments.
+
+Lire le registre DATA retourne le plus vieil élément reçu et l'enlève de la FIFO.
+La valeur lue dans le registre DATA n'est valide que si le bit RXNE était à 1 dans le registre SR avant la lecture de DATA.
+Lire le dernier élément de la FIFO met le bit RXNE à 0.
+
+Une interruption est générée lorsque les bits RXIE du registre CR et RXNE du registre SR sont à 1 en même temps.
+Effacer l'interruption se fait en lisant successivement le registre DATA jusqu'à atteindre le dernier élément de la FIFO.
+
+\subsection{Transmission octet par octet}
+
+Transmettre un octet peut se faire en écrivant le registre DATA.
+Le bit TXE du registre SR passe alors à 0, puis le contrôleur le remet à 1 une fois que l'octet a été envoyé.
+Si le bit TXIE du registre CR est à 1, une interruption est générée dès que le bit TXE est à 1.
+
+\subsection{Transmission via DMA}
+
+Lorsque plusieurs octets doivent être envoyés, il peut être avantageux d'utiliser la fonctionnalité DMA de ce contrôleur.
+
+Pour ce faire, il faut écrire dans le registre TX\_DMA\_ADDR l'adresse mémoire du buffer où sont stockées les données à transmettre,
+et écrire dans le registre TX\_DMA\_SIZE le nombre d'octets à envoyer.
+Finalement, écrire à 1 le bit TXDMASTART du registre CR lancera la transmission.
+
+Une fois la transmission terminée, le bit TXE du registre SR sera mis à 1 par le contrôleur.
+Si le bit TXIE du registre CR est à 1, une interruption est alors générée.
+
+Si une erreur DMA a eu lieu lors de la lecture des données du buffer, le bit TXERR du registre SR est mis à 1 par le contrôleur.
+
+
+\subsection{Registres}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|c|c|X!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Registre & Accès & Fonction \\
+		\Xhline{2\arrayrulewidth}
+		 0 &            CR & R/W & Registre de contrôle \\ \hline
+		 4 &            SR &  R  & Registre de statut \\ \hline
+		 8 &          DATA & R/W & Registre de donnée. Une écriture envoie l'octet, une lecture lit l'octet reçu. \\ \hline
+		12 & TX\_DMA\_ADDR & R/W & Adresse mémoire du buffer de transmission. \\ \hline
+		16 & TX\_DMA\_SIZE & R/W & Taille en octets du buffer de transmission. \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+\subsubsection{Registre de contrôle (CR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|ccc|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{9} &
+		\multicolumn{1}{c}{8} &
+		\multicolumn{1}{c}{7} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{2} &
+		\multicolumn{1}{c}{1} &
+		\multicolumn{1}{c}{0} \\
+		\hline
+		\multicolumn{3}{|c|}{\centering \textcolor{gray}{Reserved}} & TXDMASTART &
+		\multicolumn{3}{c|}{\centering \textcolor{gray}{Reserved}} & TXIE & RXIE \\
+		\hline
+		& & & r/sw1 & & & & rw & rw \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 8, \textbf{TXDMASTART}:}]
+		Le logiciel écrit ce bit à 1 pour lancer le transfert du buffer à l'adresse TX\_DMA\_ADDR \\ et de taille TX\_DMA\_SIZE. \\
+		Le contrôleur remet ce bit à 0 lorsque le transfert est terminé.
+	\vspace{10pt}
+	\item [{\normalfont Bit 1, \textbf{TXIE}: Transmitter Interrupt Enable}]
+		0: Interruption de transmission désactivée \\
+		1: Interruption de transmission activée. Le bit TXE du registre de statut génère l'interruption.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{RXIE}: Receiver Interrupt Enable}]
+		0: Interruption de réception désactivée \\
+		1: Interruption de réception activée. Le bit RXNE du registre de statut génère l'interruption.
+\end{description}
+
+\subsubsection{Registre de statut (SR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|ccc|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{9} &
+		\multicolumn{1}{c}{8} &
+		\multicolumn{1}{c}{7} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{2} &
+		\multicolumn{1}{c}{1} &
+		\multicolumn{1}{c}{0} \\
+		\hline
+		\multicolumn{3}{|c|}{\centering \textcolor{gray}{Reserved}} & TXERR &
+		\multicolumn{3}{c|}{\centering \textcolor{gray}{Reserved}} & TXE & RXNE \\
+		\hline
+		& & & r & & & & r & r \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 8, \textbf{TXERR}: Transmitter Error}]
+		Ce bit est mis à 1 par le contrôleur pour indiquer qu'une erreur a eu lieu lors de la lecture par la DMA du buffer à transmettre. \\
+		Ce bit est remis à 0 lorsque le bit TXE repasse à 0 lors d'un nouveau transfert.
+	\vspace{10pt}
+	\item [{\normalfont Bit 1, \textbf{TXE}: Transmitter Empty}]
+		Ce bit est mis à 0 par le contrôleur lorsqu'un transfert est en cours. Il est remis à 1 à la fin du transfert pour indiquer que le registre DATA peut
+		accepter un nouvel octet ou qu'un nouveau transfert DMA peut avoir lieu. \\
+		0: un transfert est en cours, \\
+		1: l'émission est au repos, de nouvelles données peuvent être envoyées via le registre DATA ou la DMA.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{RXNE}: Receiver Not Empty}]
+		Ce bit est mis à 1 par le contrôleur pour indiquer que la FIFO de réception n'est pas vide et que la lecture du registre DATA renvoie des données valides. \\
+		0: la FIFO de réception est vide, le registre DATA ne renverra pas un octet reçu, \\
+		1: la FIFO de réception n'est pas vide, le registre DATA renverra un octet reçu via la liaison série.
+\end{description}
+
+\subsubsection{Registre de données (DATA)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering \hsize=.75\hsize}Xc|c>{\centering \hsize=.25\hsize}Xc|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{8} &
+		\multicolumn{1}{c}{7} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0} \\
+		\hline
+		\multicolumn{3}{|c|}{\centering \textcolor{gray}{Reserved}} &
+		\multicolumn{3}{c|}{\centering DATA} \\
+		\hline
+		& & & & rw & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 7\ncolon0, \textbf{DATA[7\ncolon0]}:}]
+		Une lecture du champ de bits DATA renvoi l'octet reçu le plus vieux de la FIFO de réception et l'enlève de cette FIFO.
+		Si la FIFO de réception est vide (RXNE = 0) lors de la lecture, l'octet lu n'est pas valide. \\ ~ \\
+		Une écriture dans dans le champ DATA a pour effet de transmettre les 8 bits sur la liaison série,
+		à condition que le buffer de transmission soit vide (TXE = 1) au moment de l'écriture.
+\end{description}
+

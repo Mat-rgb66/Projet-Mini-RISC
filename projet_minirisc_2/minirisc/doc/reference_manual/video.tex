@@ -1,0 +1,107 @@
+\section{Contrôleur vidéo}
+\label{periph:video}
+
+Le contrôleur vidéo émule l'affichage d'une matrice de pixels dans une fenêtre.
+Une fois le contrôleur activé, le contenu de la fenêtre est rafraichi toutes les 30 ms environ
+depuis un \emph{framebuffer} placé en mémoire.
+
+Pour utiliser le contrôleur vidéo :
+\begin{enumerate}
+	\item écrire la largeur et la hauteur en nombre de pixels désirées dans les registres WIDTH et HEIGHT,
+	\item écrire l'adresse mémoire du \emph{framebuffer} dans le registre DMA\_ADDR,
+	\item mettre le bit EN du registre CR à 1. Cela entraine l'ouverture de la fenêtre et commence le cycle de rafraichissement.
+\end{enumerate}
+
+L'adresse du \emph{framebuffer} peut être modifiée à tout moment, même quand le contrôleur vidéo est actif.
+
+Si l'adresse dans DMA\_ADDR n'est pas valide -- c'est-à-dire que le bus renvoie une erreur d'accès lorsque le contrôleur essaye de lire 
+le contenu du \emph{framebuffer} --, le bit ERR du registre SR passe à 1.
+
+Pour désactiver le contrôleur, écrire le bit EN du registre CR à 0.
+Cela fermera la fenêtre et arrêtera les cycles de rafraichissement.
+
+À chaque fois que l'écran est rafraichi, le bit SRF\_P du registre SR passe à 1.
+Si le bit IE du registre CR est à 1, une interruption est alors générée.
+Pour remettre l'interruption à 0, écrire le bit SRF\_P à 0.
+
+\subsection{Registres}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|c|c|X!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Registre & Accès & Fonction \\
+		\Xhline{2\arrayrulewidth}
+		0  & CR  & R/W   & Registre de contrôle. \\
+		\hline
+		4  & SR  & R/CW0 & Registre de statut. \\
+		\hline
+		8 & DMA\_ADDR & R/W & Adresse mémoire du \emph{framebuffer}. \\
+		\hline
+		12 & WIDTH & R/W & Largeur de l'écran en pixels. Accessible en écriture quand le contrôleur vidéo est désactivé. \\
+		\hline
+		16 & HEIGHT & R/W & Hauteur de l'écran en pixels. Accessible en écriture quand le contrôleur vidéo est désactivé. \\
+		\hline
+		20 & BPP & R & Nombre d'octets par pixel. Valide quand le contrôleur vidéo est actif. \\
+		\hline
+		24 & PITCH & R & Nombre d'octets pour une ligne de pixels ($ PITCH \geq WIDTH \times BPP $). Valide quand le contrôleur vidéo est actif. \\
+		\hline
+		28 & RED\_MASK & R & Masque de la compoante rouge. Valide quand le contrôleur vidéo est actif. \\
+		\hline
+		32 & GREEN\_MASK & R & Masque de la compoante verte. Valide quand le contrôleur vidéo est actif. \\
+		\hline
+		36 & BLUE\_MASK & R & Masque de la compoante bleue. Valide quand le contrôleur vidéo est actif. \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+\clearpage
+
+\subsubsection{Registre de contrôle (CR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{2} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & IE & EN \\
+		\hline
+		& & & rw & rw \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 1, \textbf{IE}: Interrupt Enable}]
+		0: Interruption désactivée \\
+		1: Interruption activée. Le bit SRF\_P du registre de statut génère l'interruption.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{EN}: Enable}]
+		0: vidéo désactivé \\
+		1: vidéo activée, la fenêtre de l'écran est ouverte et son contenu est rafraichi toutes les 30 ms. 
+\end{description}
+
+\subsubsection{Registre de statut (SR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{2} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & SRF\_P & ERR \\
+		\hline
+		& & & r/cw0 & r \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 1, \textbf{SRF\_P}: Screen Refresh Pending}]
+		Ce bit mis à 1 par le contrôleur à la fin du rafraichissement du contenu de l'écran. Ce bit doit être remis à 0 par le logiciel. \\
+		Si le bit IE du registre CR est à 1, une interruption est générée lorsque SRF\_P est à 1. \\
+		0: aucun événement n'a eu lieu depuis la dernière écriture du bit SRF\_P à 0, \\
+		1: le contenu de l'écran a été rafraichi depuis la dernière écriture du bit SRF\_P à 0.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{ERR}: Error}]
+		0: Aucune erreur DMA n'a eu lieu, \\
+		1: Une erreur d'accès à la mémoire a eu lieu lors de la lecture du framebuffer.
+		   Il faut désactiver le contrôleur, mettre une adresse valide dans DMA\_ADDR, puis réactiver le contrôleur.
+\end{description}
+

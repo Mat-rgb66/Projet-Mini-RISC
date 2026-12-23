@@ -1,0 +1,122 @@
+\section{Timer}
+\label{periph:timer}
+
+Le timer offre une base de temps précise à la milliseconde.
+
+Pour activer le compteur, il faut mettre le bit EN (\emph{Enable}) à 1 dans le registre de contrôle CR.
+
+Lorsque le timer est actif, le compteur CNT est incrémenté de 1 à chaque cycle d’horloge du timer (à 1 kHz), c’est-à-dire toutes les millisecondes.
+
+Le compteur CNT compte de 0 à la valeur du registre ARR, puis repart à 0.
+Lorsque CNT repart à 0, le bit UEF (\emph{Update Event Flag}) est mis à 1 dans le registre de statut SR.
+
+Par exemple, si la valeur de ARR est 3, la séquence de CNT sera : 0, 1, 2, 3, 0, 1, 2, 3, 0, 1...
+
+La fréquence des évènements générés en Hz est:
+$$ F_{event} = \frac{1000}{ARR + 1} $$
+
+Si le bit IE (\emph{Interrupt Enable}) est à 1 dans le registre de contrôle,
+la ligne d’interruption prend la valeur du bit UEF du registre SR.
+Pour supprimer l’interruption, il faut écrire le bit UEF à 0.
+
+\subsection{Registres}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|c|c|X!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Registre & Accès & Fonction \\
+		\Xhline{2\arrayrulewidth}
+		0  & CR  & R/W   & Registre de contrôle \\
+		\hline
+		4  & SR  & R/CW0 & Registre de statut \\
+		\hline
+		8  & CNT & R/W   & Compteur \\
+		\hline
+		12 & ARR & R/W   & Auto Reload Register \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+%\clearpage
+
+\subsubsection{Registre de contrôle (CR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{2} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & IE & EN \\
+		\hline
+		& & & rw & rw \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 1, \textbf{IE}: Interrupt Enable}]
+		0: Interruption désactivée \\
+		1: Interruption activée. Le bit UEF du registre de statut génère l'interruption.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{EN}: Enable}]
+		0: Compteur désactivé \\
+		1: Compteur actif, CNT est incrémenté toutes les millisecondes
+\end{description}
+
+\subsubsection{Registre de statut (SR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering}Xc|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \textcolor{gray}{Reserved} & & UEF \\
+		\hline
+		& & & r/cw0 \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 0, \textbf{UEF}: Update Event Flag}]
+		Ce bit mis à 1 par le timer lorsque CNT repart à zéro après avoir atteint la valeur de ARR.
+		Ce bit doit être remis à 0 par le logiciel.
+		Si le bit IE du registre CR est à 1, une interruption est générée lorsque UEF est à 1. \\
+		0: aucun evenement n'a eu lieux depuis la dernière écriture du bit UEF à 0, \\
+		1: CNT est reparti à zéro depuis la dernière écriture du bit UEF à 0.
+\end{description}
+
+\subsubsection{Registre compteur (CNT)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c >{\centering}X c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0} \\
+		\hline
+		& CNT[31\ncolon0] & \\
+		\hline
+		& rw & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 31\ncolon0, \textbf{CNT[31\ncolon0]}: Compteur}]
+		Valeur du compteur.
+\end{description}
+
+\subsubsection{Registre de rechargement (ARR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c >{\centering}X c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0} \\
+		\hline
+		& ARR[31\ncolon0] & \\
+		\hline
+		& rw & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 31\ncolon0, \textbf{ARR[31\ncolon0]}: Compteur}]
+		Valeur de l'\emph{Auto Reload Register}.
+\end{description}
+

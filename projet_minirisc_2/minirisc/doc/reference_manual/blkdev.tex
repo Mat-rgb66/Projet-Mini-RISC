@@ -1,0 +1,113 @@
+\section{Contrôleur de stockage de masse}
+\label{periph:blkdev}
+
+Ce périphérique émule un contrôleur de stockage de masse, 
+c'est-à-dire un périphérique qui ne peut lire et écrire des données vers une mémoire non volatile (comme un disque dur ou la mémoire \emph{flash} d'une clef USB) que par blocs de 512 octets.
+Ces blocs de 512 octets sont appelés des \emph{secteurs}.
+
+\subsection{Lecture}
+
+Par exemple, pour lire trois secteurs contigus, à partir du cinquième secteur du stockage de masse, et écrire le résultat dans la mémoire RAM à l'adresse 0x80006942, il faut :
+\begin{enumerate}
+	\item écrire 0x80006942 dans le registre DMA\_ADDR,
+	\item écrire 5 dans SECTOR\_INDEX,
+	\item écrire 3 dans NB\_SECTORS,
+	\item mettre le bit RD du registre de contrôle à 1, cela va lancer l'opération de lecture.
+	\item quand le contrôleur a terminé la requête et que les données lues ont bien été écrites à l'adresse souhaitée, le bit RD du registre CR est remis à 0 par le contrôleur,
+		et le bit DONE du registre SR est mis à 1. Si une erreur a eu lieu (lecture au-delà de la taille du stockage de masse ou erreur DMA lors de l'écriture des données lues),
+		le bit ERROR bit du registre SR est mis à 1.
+\end{enumerate}
+
+Si le bit IE du registre de contrôle CR est à 1, une interruption est générée dès que le bit DONE du registre SR passe à 1.
+Pour effacer l'interruption, il faut écrire le bit DONE à 0 ; et cela met aussi le bit ERROR à 0 s'il était à 1.
+
+
+\subsection{Écriture}
+
+Par exemple, pour écrire trois secteurs contigus sur le stockage de masse à partiru du cinquième secteur, depuis le buffer placé à l'adresse mémoire 0x80006942, il faut :
+\begin{enumerate}
+	\item écrire l'adresse du buffer source (0x80006942) dans le registre DMA\_ADDR,
+	\item écrire l'index du premier secteur (5) dans le registre SECTOR\_INDEX,
+	\item écrire le nombre de secteurs à écrire dans le registre NB\_SECTORS,
+	\item mettre le bit WR à 1 dans le registre de contrôle CR, cela va lancer l'opération d'écriture.
+	\item quand le contrôleur a complété la requête et que le dernier octet a été écrit sur le stockage de masse, le bit WR du registre de contrôle CR est mis à 0 par le contrôleur,
+		et le bit DONE du registre de statut SR passe à 1. Si une erreur a eu lieu (écriture au-delà du dernier secteur ou erreur DMA lors de la lecture du buffer en mémoire), le bit ERROR du registre SR est mis à 1.
+\end{enumerate}
+
+Si le bit IE du registre de contrôle CR est à 1, une interruption est générée dès que le bit DONE du registre SR passe à 1.
+Pour effacer l'interruption, il faut écrire le bit DONE à 0 ; et cela met aussi le bit ERROR à 0 s'il était à 1.
+
+\subsection{Registres}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|c|c|X!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Registre & Accès & Fonction \\
+		\Xhline{2\arrayrulewidth}
+		 0 &            CR &  R/W  & Registre de contrôle \\ \hline
+		 4 &            SR & R/CW0 & Registre de statut \\ \hline
+		 8 &    DISK\_SIZE &   R   & Nombre de secteurs de 512 octets de la mémoire de stockage \\ \hline
+		12 &     DMA\_ADDR &  R/W  & Adresse mémoire où lire ou écrire \\ \hline
+		16 & SECTOR\_INDEX &  R/W  & Index du secteur à partir duquel lire ou écrire. \\ \hline
+		20 &   NB\_SECTORS &  R/W  & Nombre de secteurs de 512 octets à lire ou écrire. \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+\subsubsection{Registre de contrôle (CR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|ccc|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{9} &
+		\multicolumn{1}{c}{8} &
+		\multicolumn{1}{c}{7} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{2} &
+		\multicolumn{1}{c}{1} &
+		\multicolumn{1}{c}{0} \\
+		\hline
+		\multicolumn{3}{|c|}{\centering \textcolor{gray}{Reserved}} & IE &
+		\multicolumn{3}{c|}{\centering \textcolor{gray}{Reserved}} & WR & RD \\
+		\hline
+		& & & rw & & & & r/sw1 & r/sw1 \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 8, \textbf{IE}: Interrupt Enable}]
+		0: Interruption désactivée \\
+		1: Interruption activée. Le bit DONE du registre de statut génère l'interruption.
+	\vspace{10pt}
+	\item [{\normalfont Bit 1, \textbf{WR}: Write}]
+		Ce bit est écrit à 1 par le logiciel pour lancer une opération d'écriture. \\
+		Il est remis à 0 par le contrôleur dès que l'opération est terminée ou qu'une erreur a eu lieu.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{RD}: Read}]
+		Ce bit est écrit à 1 par le logiciel pour lancer une opération de lecture. \\
+		Il est remis à 0 par le contrôleur dès que l'opération est terminée ou qu'une erreur a eu lieu.
+\end{description}
+
+\subsubsection{Registre de statut (SR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|cXc|c|c|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{2} & \multicolumn{1}{c}{1} & \multicolumn{1}{c}{0} \\
+		\hline
+		& \centering \textcolor{gray}{Reserved} & & ERROR & DONE \\
+		\hline
+		& & & r & r/cw0 \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bit 1, \textbf{ERROR}:}]
+		Ce bit est mis à 1 par le contrôleur pour indiquer qu'une erreur a eu lieu, soit que la lecture ou l'écriture
+		a dépassé la taille du stockage de masse, soit qu'une erreur DMA a eu lieu lors de la lecture ou l'écriture du buffer pointé par DMA\_ADDR. \\
+		Ce bit est remis à 0 lorsque le bit DONE à 0 est écrit à 0 par logiciel.
+	\vspace{10pt}
+	\item [{\normalfont Bit 0, \textbf{DONE}:}]
+		Ce bit est mis à 1 par le contrôleur pour indiquer la fin de l'opération de lecture ou d'écriture. \\
+		Si le bit IE du registre CR est à 1, une interruption est générée lorsque DONE est à 1. \\
+		Ce bit est remis à 0 par le logiciel.
+\end{description}
+

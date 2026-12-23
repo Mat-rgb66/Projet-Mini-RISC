@@ -1,0 +1,78 @@
+\section{Sortie standard simple}
+\label{periph:charout}
+
+Ce périphérique virtuel permet d'afficher simplement du texte sur la sortie standard.
+Il ne cherche pas à ``ressembler'' à un périphérique réel,
+à l'inverse du \hyperref[periph:serial]{contrôleur de laison série}.
+
+\subsection{Registres}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|c|c|X!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Registre & Accès & Fonction \\
+		\Xhline{2\arrayrulewidth}
+		 0 &          CHAR & W & Affiche un caractère ASCII sur la sortie standard. \\ \hline
+		 4 &           DEC & W & Affiche un entier en base 10 sur la sortie standard. \\ \hline
+		 8 &          HEXA & W & Affiche un entier en base 16 sur la sortie standard. \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+\subsubsection{Affichage de caractère (CHAR)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering \hsize=.8\hsize}Xc|c>{\centering \hsize=.2\hsize}Xc|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{8} &
+		\multicolumn{1}{c}{7} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0} \\
+		\hline
+		\multicolumn{3}{|c|}{\textcolor{gray}{Reserved}} &
+		\multicolumn{3}{c|}{CHAR} \\
+		\hline
+		& & & & w & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bits 7\ncolon0, \textbf{CHAR[7\ncolon0]}:}]
+		Ce champ ne peut que être écrit via un accès par octet (via l'instruction \hyperref[inst:SB]{SB}). \\
+		Écrire un octet à cette location affiche sur la sortie standard le symbole dont le code ASCII correspond à l'octet écrit.
+\end{description}
+
+\subsubsection{Affichage d'entier décimal (DEC)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering}Xc|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0} \\
+		\hline
+		\multicolumn{3}{|c|}{DEC[31\ncolon0]} \\
+		\hline
+		& w & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bits 31\ncolon0, \textbf{DEC[31\ncolon0]}:}]
+		Écrire un mot de 32 bits à cette location affiche en décimal sur la sortie standard le nombre écrit interprété comme un entier signé.
+\end{description}
+
+\subsubsection{Affichage d'entier hexadécimal (HEXA)}
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c>{\centering}Xc|}
+		\multicolumn{1}{c}{31} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0} \\
+		\hline
+		\multicolumn{3}{|c|}{HEXA[31\ncolon0]} \\
+		\hline
+		& w & \\
+		\hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Bits 31\ncolon0, \textbf{HEXA[31\ncolon0]}:}]
+		Écrire un mot de 32 bits à cette location affiche en hexadécimal sur la sortie standard le nombre écrit interprété comme un entier non signé.
+\end{description}
+

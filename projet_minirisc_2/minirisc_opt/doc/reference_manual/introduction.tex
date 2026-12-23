@@ -1,0 +1,31 @@
+\chapter{Émulation d'une plateforme SoC}
+
+La plateforme Mini-RISC émule sur ordinateur une plateforme de type System-On-Chip (SoC),
+c'est-à-dire un enssemble de mémoires et de périphériques tels qu'un contrôleur vidéo,
+un contrôleur audio, clavier, souris, réseau, etc.
+
+Tous ces périphériques sont reliés à un bus système, d'une largeur de 32 bits,
+qui permet des accès en lecture et en écriture de 8 bits, 16 bits et 32 bits.
+Ce bus présente un espace mémoire de 4 Gio, dans lequel les sous-espaces
+mémoire des périphériques sont placés à des adresses précises.
+L'utilisateur ne peut pas changer cette cartographie mémoire.
+Les espaces mémoire des périphériques présentent des registres de contrôle et de status
+qui permettent de configurer ceux-ci et d'interagir avec eux, et sont représentatifs 
+de ce que l'on pourrait trouver dans une plateforme réelle.
+
+Certains périphériques remontent une linge d'interruption.
+
+Cet émulateur fourni une plateforme de type SoC : des périphériques connecté à un bus système ;
+mais elle n'émule pas de processeur. En ce sens elle est incomplètte.
+
+Le but est de fournir à un utilisateur qui travaillerais sur un émulateur de jeu d'instruction
+une plateforme interractive et fonctionnelle, le laissant ce concentrer sur la partie processeur.
+
+Cette plateforme est utilisée dans le cours d'\href{https://webperso.ensta.fr/bollengier/computer-architecture/}{architecture des ordinateurs}.
+Elle peut aussi être utilisée en recherche, par exemple lors de la conception d'une extension du
+jeux d'instruction RISC-V.
+Cette plateforme peut aussi être connectée à un simulateur RTL tel que GHDL, nvc ou verrilator via
+VHPI ou VPI pour interragir en semi-temps-réel avec la simulation RTL d'un processeur.
+
+
+

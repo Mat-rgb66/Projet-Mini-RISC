@@ -1,0 +1,133 @@
+\chapter{Périphériques}
+
+En plus de simuler le jeu d'instruction du processeur Mini-RISC, l'émulateur \emph{Harvey} émule différents périphériques utiles pour la simulation d’un système informatique complet.
+
+Le processeur accède à ces périphériques via le bus d'interconnexion, par les instructions \emph{load} et \emph{store}.
+
+Les périphériques peuvent notifier le processeur d'un événement en levant la ligne d'interruption qui leur est attribuée.
+
+Certains périphériques ne sont pas seulement esclaves du bus, mais aussi maîtres.
+C'est le cas par exemple du contrôleur vidéo : en effet celui-ci a besoin d'accéder au bus pour lire la portion de la mémoire
+où réside sont \emph{framebuffer} afin d'afficher l'image correspondante sur l'écran.
+
+La figure suivante représente la plateforme dans son enssemble.
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=\textwidth]{harvey_platform.pdf}
+%	\caption{Le parcours d'un signal d'interruption.}
+	\label{fig:platform}
+\end{figure}
+
+\clearpage
+
+Le tableau ci-dessous liste les différents éléments de la plateforme émulée par \emph{Harvey},
+leur offset dans l'espace mémoire ainsi que le numéro de leur ligne d’interruption.
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{!{\vrule width 2\arrayrulewidth}c|X|c!{\vrule width 2\arrayrulewidth}}
+		\Xhline{2\arrayrulewidth}
+		\rowcolor{tabheadgray} Offset & Périphérique & Interruption \\
+		\Xhline{2\arrayrulewidth}
+		0x10000000 & \hyperref[periph:charout]{Sortie standard simple}      &    \\
+		\hline
+		0x20000000 & \hyperref[periph:ram]{Mémoire auxiliaire de 32 Mio}       &    \\
+		\hline
+		0x22010000 & \hyperref[periph:timer]{Timer}                         & 20 \\
+		\hline
+		0x22020000 & \hyperref[periph:video]{Contrôleur vidéo}              & 19 \\
+		\hline
+		0x22030000 & \hyperref[periph:kbrd]{Contrôleur clavier}             & 18 \\
+		\hline
+		0x22040000 & \hyperref[periph:mouse]{Contrôleur souris}             & 17 \\
+		\hline
+		0x22050000 & \hyperref[periph:audio]{Contrôleur audio}              & 16 \\
+		\hline
+		0x22060000 & \hyperref[periph:rtc]{Horloges temps réel}             &    \\
+		\hline
+		0x22070000 & \hyperref[periph:blkdev]{Contrôleur de stockage de masse} & 21 \\
+		\hline
+		\multirow{2}{*}{0x22080000} & \hyperref[periph:serial]{\multirow{2}{*}{Contrôleur de liaison série}}  & RX: 22 \\ \cline{3-3}
+		& & TX: 23 \\
+		\hline
+		\multirow{2}{*}{0x22090000} & \hyperref[periph:ethernet]{\multirow{2}{*}{Contrôleur Ethernet}}         & RX: 24 \\ \cline{3-3}
+		& & TX: 25 \\
+		\hline
+		0x220a0000 & \hyperref[periph:prwdwn]{Contôleur d'alimentation} & \\
+		\hline
+		0x80000000 & \hyperref[periph:masterram]{Mémoire RAM principale} & \\
+		\Xhline{2\arrayrulewidth}
+	\end{tabularx}
+\end{table}
+
+Le tableau suivant liste le numéro de chaque ligne d'interruption remontée par la plateforme.
+
+\begin{table}[H]
+	\begin{tabularx}{\textwidth}{|c|ccc|c|c|c|c|c|c|c|c|c|c|cXc|}
+		\multicolumn{1}{c}{31} &
+		\multicolumn{1}{c}{30} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{26} &
+		\multicolumn{1}{c}{25} &
+		\multicolumn{1}{c}{24} &
+		\multicolumn{1}{c}{23} &
+		\multicolumn{1}{c}{22} &
+		\multicolumn{1}{c}{21} &
+		\multicolumn{1}{c}{20} &
+		\multicolumn{1}{c}{19} &
+		\multicolumn{1}{c}{18} &
+		\multicolumn{1}{c}{17} &
+		\multicolumn{1}{c}{16} &
+		\multicolumn{1}{c}{15} & \multicolumn{1}{c}{} & \multicolumn{1}{c}{0} \\ \hline
+
+		\rotatebox[origin=c]{90}{SW}         &
+		\multicolumn{3}{c|}{\textcolor{gray}{Reserved}} &
+		\rotatebox[origin=c]{90}{NET\_TX}    &
+		\rotatebox[origin=c]{90}{NET\_RX}    &
+		\rotatebox[origin=c]{90}{~UART\_TX~} &
+		\rotatebox[origin=c]{90}{UART\_RX}   &
+		\rotatebox[origin=c]{90}{BLKDEV}     &
+		\rotatebox[origin=c]{90}{TIM}        &
+		\rotatebox[origin=c]{90}{VID}        &
+		\rotatebox[origin=c]{90}{KBD}        &
+		\rotatebox[origin=c]{90}{MOUSE}      &
+		\rotatebox[origin=c]{90}{AUDIO}      &
+		\multicolumn{3}{c|}{\textcolor{gray}{Reserved}} \\ \hline
+
+		rw & & & & r & r & r & r & r & r & r & r & r & r & & & \\ \hline
+	\end{tabularx}
+\end{table}
+
+\begin{description}[style=nextline]
+	\item [{\normalfont Interruption n°31, \textbf{SW}: Software Interrupt}]
+		Interruption logicielle.
+	\vspace{10pt}
+	\item [{\normalfont Interruption n°25, \textbf{NET\_TX}: Network Transmission Interrupt}]
+		Ligne d'interruption de transmission provenant du \hyperref[periph:ethernet]{contrôleur Ethernet}.
+	\vspace{10pt}
+	\item [{\normalfont Interruption n°24, \textbf{NET\_RX}: Network Reception Interrupt}]
+		Ligne d'interruption de réception provenant du \hyperref[periph:ethernet]{contrôleur Ethernet}.
+	\vspace{10pt}
+	\item [{\normalfont Interruption n°23, \textbf{~UART\_TX~}: UART Transmission Interrupt}]
+		Ligne d'interruption de transmission provenant du \hyperref[periph:serial]{contrôleur de liaison série}.
+	\vspace{10pt}
+	\item [{\normalfont Interruption n°22, \textbf{UART\_RX}: UART Reception Interrupt}]
+		Ligne d'interruption de réception provenant du \hyperref[periph:serial]{contrôleur de liaison série}.
+	\vspace{10pt}
+	\item [{\normalfont Interruption n°21, \textbf{BLKDEV}: Block device Interrupt}]
+		Ligne d'interruption provenant du \hyperref[periph:blkdev]{contrôleur de stockage de masse}.
+	\vspace{10pt}
+	\item [{\normalfont Interruption n°20, \textbf{TIM}: Timer Interrupt}]
+		Ligne d'interruption provenant du \hyperref[periph:timer]{timer}.
+	\vspace{10pt}
+	\item [{\normalfont Interruption n°19, \textbf{VID}: Video Interrupt}]
+		Ligne d'interruption provenant du \hyperref[periph:video]{contrôleur vidéo}.
+	\vspace{10pt}
+	\item [{\normalfont Interruption n°18, \textbf{KBD}: Keyboard Interrupt}]
+		Ligne d'interruption provenant du \hyperref[periph:kbrd]{contrôleur clavier}.
+	\vspace{10pt}
+	\item [{\normalfont Interruption n°17, \textbf{MOUSE}: Mouse Interrupt}]
+		Ligne d'interruption provenant du \hyperref[periph:mouse]{contrôleur souris}.
+	\vspace{10pt}
+	\item [{\normalfont Interruption n°16, \textbf{AUDIO}: Audio Interrupt}]
+		Ligne d'interruption provenant du \hyperref[periph:audio]{contrôleur audio}.
+\end{description}
+
