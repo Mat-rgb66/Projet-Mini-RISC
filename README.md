@@ -23,4 +23,4 @@ Cette version a été fusionnée avec mon implémentation initiale et intègre p
 
 La branche `projet_minirisc_2` contient également une version optimisée du Mini-RISC, située dans le dossier `projet_minirisc_2/minirisc_opt`.
 
-Cette version apporte quelques optimisations supplémentaires. Elle est uniquement utilisée pour faire fonctionner `c_zelda` à vitesse d'exécution normale.
+Cette version apporte quelques optimisations supplémentaires. Elle est uniquement utilisée pour faire fonctionner `c_zelda` à vitesse d'exécution normale. Cette "version optimisée" a principalement été faite par IA.
