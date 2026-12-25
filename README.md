@@ -2,7 +2,7 @@
 
 Ce dépôt regroupe deux versions du projet Mini-RISC, réparties sur deux branches distinctes : `main` et `projet_minirisc_2`.
 
-## 1. Branche `main` — Mini-RISC minimal
+## 1. Branche `main` -- Mini-RISC minimal
 
 Cette branche correspond à l'implémentation minimale du Mini-RISC, telle que présentée dans les consignes du projet.
 
@@ -10,7 +10,7 @@ Elle comprend les éléments essentiels au fonctionnement du processeur :
 - Une mémoire RAM.
 - Un périphérique `CharOut` pour la sortie de caractères.
 
-## 2. Branche `projet_minirisc_2` — Mini-RISC étendu
+## 2. Branche `projet_minirisc_2` -- Mini-RISC étendu
 
 Cette branche propose une version améliorée du projet, basée sur l'implémentation disponible sur le GitLab dans la section **« Pour aller plus loin »**.
 
